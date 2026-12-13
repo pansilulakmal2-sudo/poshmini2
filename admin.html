@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>StylePOS — Super Admin &amp; White-Label Control</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/dexie@3.2.4/dist/dexie.min.js"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+</head>
+<body class="bg-slate-100 text-slate-800 min-h-screen">
+
+    <!-- Top Bar -->
+    <header class="bg-slate-900 text-white px-6 py-4 flex items-center justify-between shadow">
+        <div class="flex items-center gap-3">
+            <div class="w-9 h-9 rounded-lg bg-indigo-500 flex items-center justify-center font-bold text-lg">A</div>
+            <div>
+                <h1 class="font-bold text-base leading-tight">Super Admin Panel</h1>
+                <p class="text-xs text-slate-400">White-Label &amp; Client Shop Management</p>
+            </div>
+        </div>
+        <a href="index.html" class="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 rounded-lg text-xs font-semibold transition">
+            Open POS App &rarr;
+        </a>
+    </header>
+
+    <main class="max-w-5xl mx-auto p-6 space-y-6">
+
+        <!-- 1. White-Label & System Customization -->
+        <section class="bg-white rounded-xl border border-slate-200 shadow-sm p-5 space-y-4">
+            <h2 class="font-semibold text-slate-800 text-base border-b border-slate-100 pb-2">1. White-Label Branding &amp; Defaults</h2>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div>
+                    <label class="block text-xs font-medium text-slate-600 mb-1">System / App Name</label>
+                    <input type="text" id="adm-app-name" placeholder="StylePOS" class="w-full text-sm border border-slate-200 rounded-lg px-3 py-2">
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-slate-600 mb-1">Currency Symbol</label>
+                    <input type="text" id="adm-currency" placeholder="Rs." class="w-full text-sm border border-slate-200 rounded-lg px-3 py-2">
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-slate-600 mb-1">Low Stock Alert Limit</label>
+                    <input type="number" id="adm-low-stock" value="5" min="1" class="w-full text-sm border border-slate-200 rounded-lg px-3 py-2">
+                </div>
+            </div>
+            <div class="flex justify-end">
+                <button onclick="saveBranding()" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-sm font-medium">
+                    Save Branding
+                </button>
+            </div>
+        </section>
+
+        <!-- 2. Feature Toggles -->
+        <section class="bg-white rounded-xl border border-slate-200 shadow-sm p-5 space-y-4">
+            <h2 class="font-semibold text-slate-800 text-base border-b border-slate-100 pb-2">2. Module &amp; Feature Toggles (Per Shop)</h2>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
+                <label class="flex items-center justify-between p-3 bg-slate-50 rounded-lg border border-slate-200 cursor-pointer">
+                    <span>Enable Wholesale Pricing Mode</span>
+                    <input type="checkbox" id="feat-wholesale" checked class="w-4 h-4 accent-indigo-600">
+                </label>
+                <label class="flex items-center justify-between p-3 bg-slate-50 rounded-lg border border-slate-200 cursor-pointer">
+                    <span>Enable Own-Made (Tailoring) Tracking</span>
+                    <input type="checkbox" id="feat-ownmade" checked class="w-4 h-4 accent-indigo-600">
+                </label>
+                <label class="flex items-center justify-between p-3 bg-slate-50 rounded-lg border border-slate-200 cursor-pointer">
+                    <span>Enable Barcode Tag Printing</span>
+                    <input type="checkbox" id="feat-barcode" checked class="w-4 h-4 accent-indigo-600">
+                </label>
+                <label class="flex items-center justify-between p-3 bg-slate-50 rounded-lg border border-slate-200 cursor-pointer">
+                    <span>Enable Cloud Sync (Supabase)</span>
+                    <input type="checkbox" id="feat-cloud" checked class="w-4 h-4 accent-indigo-600">
+                </label>
+            </div>
+            <div class="flex justify-end">
+                <button onclick="saveFeatures()" class="px-4 py-2 bg-slate-800 hover:bg-slate-900 text-white rounded-lg text-sm font-medium">
+                    Save Feature Toggles
+                </button>
+            </div>
+        </section>
+
+        <!-- 3. Client Shop License Manager -->
+        <section class="bg-white rounded-xl border border-slate-200 shadow-sm p-5 space-y-4">
+            <div class="flex justify-between items-center border-b border-slate-100 pb-2">
+                <h2 class="font-semibold text-slate-800 text-base">3. Client Shop Licenses (Shops You Sold To)</h2>
+                <button onclick="addClientShop()" class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-medium">
+                    + Add Client Shop
+                </button>
+            </div>
+            <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse text-sm">
+                    <thead class="bg-slate-50 border-b border-slate-200 text-slate-600">
+                        <tr>
+                            <th class="py-2.5 px-3 font-semibold">Shop Name</th>
+                            <th class="py-2.5 px-3 font-semibold">Owner / Phone</th>
+                            <th class="py-2.5 px-3 font-semibold">Login (User / Pass)</th>
+                            <th class="py-2.5 px-3 font-semibold">Plan</th>
+                            <th class="py-2.5 px-3 font-semibold">Status</th>
+                            <th class="py-2.5 px-3 font-semibold text-right">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="admin-clients-body" class="divide-y divide-slate-100">
+                        <!-- Populated by JS -->
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- 4. Login Activity / Audit Log -->
+        <section class="bg-white rounded-xl border border-slate-200 shadow-sm p-5 space-y-4">
+            <div class="flex justify-between items-center border-b border-slate-100 pb-2">
+                <h2 class="font-semibold text-slate-800 text-base">4. Login Activity (Who Logged In)</h2>
+                <button onclick="clearLoginLogs()" class="px-3 py-1.5 border border-rose-200 text-rose-600 hover:bg-rose-50 rounded-lg text-xs font-medium">
+                    Clear Logs
+                </button>
+            </div>
+            <div class="overflow-x-auto max-h-72 overflow-y-auto">
+                <table class="w-full text-left border-collapse text-sm">
+                    <thead class="bg-slate-50 border-b border-slate-200 text-slate-600">
+                        <tr>
+                            <th class="py-2.5 px-3 font-semibold">Date &amp; Time</th>
+                            <th class="py-2.5 px-3 font-semibold">Username</th>
+                            <th class="py-2.5 px-3 font-semibold">Device</th>
+                            <th class="py-2.5 px-3 font-semibold">Status</th>
+                        </tr>
+                    </thead>
+                    <tbody id="admin-login-logs-body" class="divide-y divide-slate-100">
+                        <!-- Populated by JS -->
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+    </main>
+
+    <script src="js/db.js"></script>
+    <script src="js/admin.js"></script>
+</body>
+</html>

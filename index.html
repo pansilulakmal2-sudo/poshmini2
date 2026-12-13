@@ -1,0 +1,707 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>StylePOS — Clothing Shop POS & Inventory</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Dexie.js CDN -->
+    <script src="https://unpkg.com/dexie@3.2.4/dist/dexie.min.js"></script>
+    <!-- JsBarcode CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
+    <!-- Chart.js CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <!-- Supabase JS CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <!-- Lucide Icons CDN -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body class="bg-slate-50 text-slate-800 h-screen flex overflow-hidden">
+
+    <!-- Login Screen Overlay -->
+    <div id="login-screen" class="fixed inset-0 bg-slate-900 flex items-center justify-center z-50 p-4 no-print">
+        <div class="bg-white rounded-2xl max-w-sm w-full p-6 space-y-5 shadow-2xl">
+            <div class="text-center">
+                <div class="w-12 h-12 rounded-xl bg-indigo-600 text-white flex items-center justify-center font-bold text-2xl mx-auto mb-3">S</div>
+                <h2 class="text-xl font-bold text-slate-900">StylePOS Login</h2>
+                <p class="text-xs text-slate-500 mt-1">Enter your credentials to access the shop system</p>
+            </div>
+            <form onsubmit="handleLogin(event)" class="space-y-3">
+                <div>
+                    <label class="block text-xs font-medium text-slate-600 mb-1">Username</label>
+                    <input type="text" id="login-user" required value="admin" class="w-full text-sm border border-slate-200 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-slate-600 mb-1">Password / PIN</label>
+                    <input type="password" id="login-pass" required placeholder="Default: 1234" class="w-full text-sm border border-slate-200 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                </div>
+                <p id="login-error" class="text-xs text-rose-600 hidden">Invalid username or password!</p>
+                <button type="submit" class="w-full py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-sm font-semibold transition">
+                    Login to System
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Sidebar Navigation -->
+    <aside class="w-64 bg-slate-900 text-slate-300 flex flex-col shrink-0 no-print">
+        <div class="p-5 border-b border-slate-800 flex items-center gap-3">
+            <div class="w-9 h-9 rounded-lg bg-indigo-600 text-white flex items-center justify-center font-bold text-lg">
+                S
+            </div>
+            <div>
+                <h1 class="text-white font-bold text-base leading-tight">StylePOS</h1>
+                <p class="text-xs text-slate-400">Clothing &amp; Tailoring</p>
+            </div>
+        </div>
+
+        <nav class="flex-1 p-3 space-y-1 overflow-y-auto">
+            <button onclick="switchTab('pos')" id="nav-pos" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium bg-indigo-600 text-white transition">
+                <i data-lucide="shopping-cart" class="w-4 h-4"></i>
+                <span>POS Billing</span>
+            </button>
+            <button onclick="switchTab('inventory')" id="nav-inventory" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium hover:bg-slate-800 hover:text-white transition">
+                <i data-lucide="shirt" class="w-4 h-4"></i>
+                <span>Inventory (Products)</span>
+            </button>
+            <button onclick="switchTab('sales')" id="nav-sales" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium hover:bg-slate-800 hover:text-white transition">
+                <i data-lucide="receipt" class="w-4 h-4"></i>
+                <span>Sales &amp; Invoices</span>
+            </button>
+            <button onclick="switchTab('suppliers')" id="nav-suppliers" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium hover:bg-slate-800 hover:text-white transition">
+                <i data-lucide="truck" class="w-4 h-4"></i>
+                <span>Suppliers &amp; Stock-In</span>
+            </button>
+            <button onclick="switchTab('customers')" id="nav-customers" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium hover:bg-slate-800 hover:text-white transition">
+                <i data-lucide="users" class="w-4 h-4"></i>
+                <span>Customers</span>
+            </button>
+            <button onclick="switchTab('reports')" id="nav-reports" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium hover:bg-slate-800 hover:text-white transition">
+                <i data-lucide="bar-chart-3" class="w-4 h-4"></i>
+                <span>Profit &amp; Reports</span>
+            </button>
+            <button onclick="switchTab('settings')" id="nav-settings" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium hover:bg-slate-800 hover:text-white transition">
+                <i data-lucide="settings" class="w-4 h-4"></i>
+                <span>Backup &amp; Settings</span>
+            </button>
+        </nav>
+
+        <div class="p-4 border-t border-slate-800 text-xs text-slate-400 space-y-2">
+            <div class="flex items-center justify-between">
+                <span>Offline DB (Dexie.js)</span>
+                <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+            </div>
+            <button onclick="logout()" class="w-full py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded text-xs font-medium transition">
+                Lock / Logout
+            </button>
+        </div>
+    </aside>
+
+    <!-- Main Content Area -->
+    <main class="flex-1 flex flex-col h-screen overflow-hidden">
+        <!-- Top Header -->
+        <header class="h-14 bg-white border-b border-slate-200 px-6 flex items-center justify-between shrink-0 no-print">
+            <h2 id="page-title" class="text-lg font-semibold text-slate-800">POS Billing</h2>
+            <div class="flex items-center gap-3">
+                <span id="low-stock-badge" onclick="switchTab('inventory')" class="hidden cursor-pointer px-2.5 py-1 rounded-full bg-amber-100 text-amber-800 text-xs font-medium flex items-center gap-1">
+                    <i data-lucide="alert-triangle" class="w-3.5 h-3.5"></i>
+                    <span id="low-stock-count">0</span> Low Stock
+                </span>
+                <button onclick="closeShopForToday()" class="px-3 py-1.5 bg-rose-600 hover:bg-rose-700 text-white rounded-lg text-xs font-semibold flex items-center gap-1.5 shadow-sm transition">
+                    <i data-lucide="lock" class="w-3.5 h-3.5"></i>
+                    <span>Shop Close</span>
+                </button>
+                <span class="text-xs text-slate-500" id="header-date"></span>
+            </div>
+        </header>
+
+        <!-- Dynamic Views Container -->
+        <div class="flex-1 overflow-y-auto p-6" id="main-container">
+
+            <!-- ==================== 1. POS BILLING VIEW ==================== -->
+            <section id="view-pos" class="view-section h-full flex flex-col lg:flex-row gap-5">
+                <!-- Left: Product Catalog -->
+                <div class="flex-1 flex flex-col min-h-0">
+                    <!-- Search & Filters -->
+                    <div class="bg-white p-3 rounded-xl border border-slate-200 shadow-sm mb-4 flex flex-wrap gap-3 items-center">
+                        <div class="relative flex-1 min-w-[200px]">
+                            <i data-lucide="scan-barcode" class="w-4 h-4 text-indigo-500 absolute left-3 top-2.5"></i>
+                            <input type="text" id="pos-barcode-scan" placeholder="Scan Barcode &amp; Press Enter..." class="w-full pl-9 pr-3 py-2 text-sm border border-indigo-200 bg-indigo-50/40 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                        </div>
+                        <div class="relative flex-1 min-w-[180px]">
+                            <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-2.5"></i>
+                            <input type="text" id="pos-search" placeholder="Search name, size, color..." class="w-full pl-9 pr-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                        </div>
+                        <select id="pos-filter-source" class="text-sm border border-slate-200 rounded-lg px-3 py-2 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                            <option value="all">All Sources</option>
+                            <option value="own">Own-Made (Tailored)</option>
+                            <option value="supplier">Supplier Purchased</option>
+                        </select>
+                        <select id="pos-filter-category" class="text-sm border border-slate-200 rounded-lg px-3 py-2 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                            <option value="all">All Categories</option>
+                        </select>
+                    </div>
+
+                    <!-- Product Grid -->
+                    <div id="pos-product-grid" class="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-3 overflow-y-auto pr-1 pb-4">
+                        <!-- Populated by JS -->
+                    </div>
+                </div>
+
+                <!-- Right: Cart & Checkout -->
+                <div class="w-full lg:w-96 bg-white rounded-xl border border-slate-200 shadow-sm flex flex-col shrink-0 h-full">
+                    <!-- Sale Type Toggle: Retail vs Wholesale -->
+                    <div class="p-3 border-b border-slate-200">
+                        <div class="grid grid-cols-2 gap-1 bg-slate-100 p-1 rounded-lg">
+                            <button onclick="setSaleMode('retail')" id="btn-mode-retail" class="py-1.5 text-sm font-semibold rounded-md bg-white text-indigo-600 shadow-sm transition">
+                                Retail Price
+                            </button>
+                            <button onclick="setSaleMode('wholesale')" id="btn-mode-wholesale" class="py-1.5 text-sm font-semibold rounded-md text-slate-600 hover:text-slate-800 transition">
+                                Wholesale Price
+                            </button>
+                        </div>
+                        <div class="mt-2.5 flex items-center gap-2">
+                            <select id="pos-customer" class="flex-1 text-sm border border-slate-200 rounded-lg px-2.5 py-1.5 bg-white">
+                                <option value="">Walk-in Customer</option>
+                            </select>
+                            <button onclick="openCustomerModal()" title="Quick Add Customer" class="p-1.5 border border-slate-200 rounded-lg hover:bg-slate-50 text-slate-600">
+                                <i data-lucide="user-plus" class="w-4 h-4"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Cart Items -->
+                    <div id="pos-cart-items" class="flex-1 overflow-y-auto p-3 space-y-2">
+                        <!-- Populated by JS -->
+                    </div>
+
+                    <!-- Totals & Checkout -->
+                    <div class="p-4 border-t border-slate-200 bg-slate-50 rounded-b-xl space-y-3">
+                        <div class="flex justify-between text-sm text-slate-600">
+                            <span>Subtotal</span>
+                            <span id="pos-subtotal" class="font-medium">Rs. 0.00</span>
+                        </div>
+                        <div class="flex items-center justify-between text-sm text-slate-600">
+                            <span>Discount (Rs.)</span>
+                            <input type="number" id="pos-discount" value="0" min="0" class="w-24 text-right border border-slate-200 rounded px-2 py-1 text-sm bg-white">
+                        </div>
+                        <div class="flex justify-between text-base font-bold text-slate-900 pt-2 border-t border-slate-200">
+                            <span>Total</span>
+                            <span id="pos-total">Rs. 0.00</span>
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-2">
+                            <select id="pos-payment-method" class="text-sm border border-slate-200 rounded-lg px-2.5 py-2 bg-white">
+                                <option value="Cash">Cash</option>
+                                <option value="Card">Card</option>
+                                <option value="Bank Transfer">Bank Transfer</option>
+                                <option value="Credit">Credit (Udhar)</option>
+                            </select>
+                            <input type="number" id="pos-paid-amount" placeholder="Paid Amount" class="text-sm border border-slate-200 rounded-lg px-2.5 py-2 bg-white">
+                        </div>
+
+                        <div class="flex gap-2">
+                            <button onclick="clearCart()" class="px-3 py-2.5 border border-slate-300 text-slate-700 rounded-lg text-sm font-medium hover:bg-slate-100">
+                                Clear
+                            </button>
+                            <button onclick="completeSale()" class="flex-1 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-sm font-semibold shadow-sm transition">
+                                Complete Sale &amp; Print
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ==================== 2. INVENTORY VIEW ==================== -->
+            <section id="view-inventory" class="view-section hidden space-y-4">
+                <div class="flex flex-wrap justify-between items-center gap-3">
+                    <div class="flex flex-wrap gap-2 items-center">
+                        <input type="text" id="inv-search" placeholder="Search products..." class="text-sm border border-slate-200 rounded-lg px-3 py-2 bg-white w-64">
+                        <select id="inv-filter-source" class="text-sm border border-slate-200 rounded-lg px-3 py-2 bg-white">
+                            <option value="all">All Sources</option>
+                            <option value="own">Own-Made (Tailored)</option>
+                            <option value="supplier">Supplier Purchased</option>
+                        </select>
+                    </div>
+                    <button onclick="openProductModal()" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-sm font-medium flex items-center gap-2">
+                        <i data-lucide="plus" class="w-4 h-4"></i> Add Clothing Item
+                    </button>
+                </div>
+
+                <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-x-auto">
+                    <table class="w-full text-left border-collapse text-sm">
+                        <thead class="bg-slate-50 border-b border-slate-200 text-slate-600">
+                            <tr>
+                                <th class="py-3 px-4 font-semibold">Item &amp; SKU</th>
+                                <th class="py-3 px-4 font-semibold">Source</th>
+                                <th class="py-3 px-4 font-semibold">Size / Color</th>
+                                <th class="py-3 px-4 font-semibold text-right">Cost</th>
+                                <th class="py-3 px-4 font-semibold text-right">Retail</th>
+                                <th class="py-3 px-4 font-semibold text-right">Wholesale</th>
+                                <th class="py-3 px-4 font-semibold text-center">Stock</th>
+                                <th class="py-3 px-4 font-semibold text-right">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="inventory-table-body" class="divide-y divide-slate-100">
+                            <!-- Populated by JS -->
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- ==================== 3. SALES & INVOICES VIEW ==================== -->
+            <section id="view-sales" class="view-section hidden space-y-4">
+                <div class="flex flex-wrap justify-between items-center gap-3">
+                    <div class="flex gap-2">
+                        <select id="sales-filter-type" class="text-sm border border-slate-200 rounded-lg px-3 py-2 bg-white">
+                            <option value="all">All Sales (Retail &amp; Wholesale)</option>
+                            <option value="retail">Retail Only</option>
+                            <option value="wholesale">Wholesale Only</option>
+                        </select>
+                        <input type="date" id="sales-filter-date" class="text-sm border border-slate-200 rounded-lg px-3 py-2 bg-white">
+                    </div>
+                </div>
+
+                <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-x-auto">
+                    <table class="w-full text-left border-collapse text-sm">
+                        <thead class="bg-slate-50 border-b border-slate-200 text-slate-600">
+                            <tr>
+                                <th class="py-3 px-4 font-semibold">Invoice #</th>
+                                <th class="py-3 px-4 font-semibold">Date</th>
+                                <th class="py-3 px-4 font-semibold">Customer</th>
+                                <th class="py-3 px-4 font-semibold">Type</th>
+                                <th class="py-3 px-4 font-semibold">Payment</th>
+                                <th class="py-3 px-4 font-semibold text-right">Total</th>
+                                <th class="py-3 px-4 font-semibold text-right">Profit</th>
+                                <th class="py-3 px-4 font-semibold text-right">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="sales-table-body" class="divide-y divide-slate-100">
+                            <!-- Populated by JS -->
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- ==================== 4. SUPPLIERS & STOCK-IN VIEW ==================== -->
+            <section id="view-suppliers" class="view-section hidden space-y-6">
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                    <!-- Suppliers List -->
+                    <div class="lg:col-span-1 bg-white rounded-xl border border-slate-200 shadow-sm p-4 space-y-4">
+                        <div class="flex justify-between items-center">
+                            <h3 class="font-semibold text-slate-800">Suppliers</h3>
+                            <button onclick="openSupplierModal()" class="text-xs px-3 py-1.5 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700">+ Add Supplier</button>
+                        </div>
+                        <div id="suppliers-list" class="space-y-2 max-h-96 overflow-y-auto">
+                            <!-- Populated by JS -->
+                        </div>
+                    </div>
+
+                    <!-- Stock-In / Purchase Entry -->
+                    <div class="lg:col-span-2 bg-white rounded-xl border border-slate-200 shadow-sm p-4 space-y-4">
+                        <div class="flex justify-between items-center">
+                            <h3 class="font-semibold text-slate-800">Record Stock-In (Supplier Purchase / Own Production)</h3>
+                            <button onclick="openStockInModal()" class="text-xs px-3 py-1.5 bg-emerald-600 text-white rounded-lg hover:bg-emerald-700">+ New Stock-In</button>
+                        </div>
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left border-collapse text-sm">
+                                <thead class="bg-slate-50 border-b border-slate-200 text-slate-600">
+                                    <tr>
+                                        <th class="py-2.5 px-3 font-semibold">Date</th>
+                                        <th class="py-2.5 px-3 font-semibold">Product</th>
+                                        <th class="py-2.5 px-3 font-semibold">Source / Supplier</th>
+                                        <th class="py-2.5 px-3 font-semibold text-right">Qty</th>
+                                        <th class="py-2.5 px-3 font-semibold text-right">Unit Cost</th>
+                                        <th class="py-2.5 px-3 font-semibold text-right">Total Cost</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="stockin-table-body" class="divide-y divide-slate-100">
+                                    <!-- Populated by JS -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ==================== 5. CUSTOMERS VIEW ==================== -->
+            <section id="view-customers" class="view-section hidden space-y-4">
+                <div class="flex justify-between items-center">
+                    <h3 class="font-semibold text-slate-800">Retail &amp; Wholesale Customers</h3>
+                    <button onclick="openCustomerModal()" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-sm font-medium">+ Add Customer</button>
+                </div>
+                <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-x-auto">
+                    <table class="w-full text-left border-collapse text-sm">
+                        <thead class="bg-slate-50 border-b border-slate-200 text-slate-600">
+                            <tr>
+                                <th class="py-3 px-4 font-semibold">Name</th>
+                                <th class="py-3 px-4 font-semibold">Phone</th>
+                                <th class="py-3 px-4 font-semibold">Type</th>
+                                <th class="py-3 px-4 font-semibold">Notes</th>
+                                <th class="py-3 px-4 font-semibold text-right">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="customers-table-body" class="divide-y divide-slate-100">
+                            <!-- Populated by JS -->
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- ==================== 6. REPORTS & PROFIT VIEW ==================== -->
+            <section id="view-reports" class="view-section hidden space-y-6">
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                    <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+                        <p class="text-xs text-slate-500 font-medium">Total Revenue</p>
+                        <p id="rep-revenue" class="text-2xl font-bold text-slate-900 mt-1">Rs. 0.00</p>
+                    </div>
+                    <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+                        <p class="text-xs text-slate-500 font-medium">Total Net Profit</p>
+                        <p id="rep-profit" class="text-2xl font-bold text-emerald-600 mt-1">Rs. 0.00</p>
+                    </div>
+                    <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+                        <p class="text-xs text-slate-500 font-medium">Retail vs Wholesale</p>
+                        <p id="rep-split" class="text-sm font-semibold text-slate-800 mt-2">Retail: Rs. 0 | Wholesale: Rs. 0</p>
+                    </div>
+                    <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+                        <p class="text-xs text-slate-500 font-medium">Own-Made vs Supplier Profit</p>
+                        <p id="rep-source-profit" class="text-sm font-semibold text-slate-800 mt-2">Own: Rs. 0 | Supplier: Rs. 0</p>
+                    </div>
+                </div>
+
+                <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+                    <div class="flex flex-wrap justify-between items-center gap-3 mb-4">
+                        <h3 class="font-semibold text-slate-800">Sales &amp; Profit Chart</h3>
+                        <div class="flex gap-1 bg-slate-100 p-1 rounded-lg">
+                            <button onclick="setChartPeriod('daily')" id="chart-btn-daily" class="px-3 py-1 text-xs font-semibold rounded-md bg-white text-indigo-600 shadow-sm">Daily</button>
+                            <button onclick="setChartPeriod('monthly')" id="chart-btn-monthly" class="px-3 py-1 text-xs font-semibold rounded-md text-slate-600 hover:text-slate-800">Monthly</button>
+                            <button onclick="setChartPeriod('yearly')" id="chart-btn-yearly" class="px-3 py-1 text-xs font-semibold rounded-md text-slate-600 hover:text-slate-800">Yearly</button>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-4 text-sm">
+                        <div class="p-3 bg-indigo-50 rounded-lg border border-indigo-100">
+                            <p class="text-xs text-indigo-600 font-medium">Today's Sales</p>
+                            <p id="rep-today-sales" class="text-lg font-bold text-indigo-900 mt-0.5">Rs. 0.00</p>
+                        </div>
+                        <div class="p-3 bg-emerald-50 rounded-lg border border-emerald-100">
+                            <p class="text-xs text-emerald-600 font-medium">This Month's Sales</p>
+                            <p id="rep-month-sales" class="text-lg font-bold text-emerald-900 mt-0.5">Rs. 0.00</p>
+                        </div>
+                        <div class="p-3 bg-amber-50 rounded-lg border border-amber-100">
+                            <p class="text-xs text-amber-700 font-medium">This Year's Sales</p>
+                            <p id="rep-year-sales" class="text-lg font-bold text-amber-900 mt-0.5">Rs. 0.00</p>
+                        </div>
+                    </div>
+                    <div class="h-72">
+                        <canvas id="salesChart"></canvas>
+                    </div>
+                </div>
+
+                <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+                    <h3 class="font-semibold text-slate-800 mb-3">Inventory Valuation</h3>
+                    <div id="rep-inventory-summary" class="grid grid-cols-1 sm:grid-cols-3 gap-4 text-sm">
+                        <!-- Populated by JS -->
+                    </div>
+                </div>
+            </section>
+
+            <!-- ==================== 7. SETTINGS & BACKUP VIEW ==================== -->
+            <section id="view-settings" class="view-section hidden space-y-6 max-w-2xl">
+                <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm space-y-4">
+                    <h3 class="font-semibold text-slate-800">Shop Details (For Receipts)</h3>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-medium text-slate-600 mb-1">Shop Name</label>
+                            <input type="text" id="set-shop-name" class="w-full text-sm border border-slate-200 rounded-lg px-3 py-2">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-600 mb-1">Phone</label>
+                            <input type="text" id="set-shop-phone" class="w-full text-sm border border-slate-200 rounded-lg px-3 py-2">
+                        </div>
+                        <div class="sm:col-span-2">
+                            <label class="block text-xs font-medium text-slate-600 mb-1">Address</label>
+                            <input type="text" id="set-shop-address" class="w-full text-sm border border-slate-200 rounded-lg px-3 py-2">
+                        </div>
+                    </div>
+                    <button onclick="saveShopSettings()" class="px-4 py-2 bg-indigo-600 text-white rounded-lg text-sm font-medium hover:bg-indigo-700">Save Shop Info</button>
+                </div>
+
+                <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm space-y-4">
+                    <h3 class="font-semibold text-slate-800">Security &amp; Login Password</h3>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-medium text-slate-600 mb-1">Username</label>
+                            <input type="text" id="set-login-user" class="w-full text-sm border border-slate-200 rounded-lg px-3 py-2">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-600 mb-1">New Password / PIN</label>
+                            <input type="password" id="set-login-pass" placeholder="Enter new password" class="w-full text-sm border border-slate-200 rounded-lg px-3 py-2">
+                        </div>
+                    </div>
+                    <button onclick="saveLoginSettings()" class="px-4 py-2 bg-slate-800 text-white rounded-lg text-sm font-medium hover:bg-slate-900">Update Login</button>
+                </div>
+
+                <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm space-y-4">
+                    <h3 class="font-semibold text-slate-800">Online + Offline Cloud Sync (Supabase)</h3>
+                    <p class="text-xs text-slate-500">Works 100% offline with Dexie.js. Add your Supabase credentials to sync data across devices when online.</p>
+                    <div class="grid grid-cols-1 gap-3">
+                        <div>
+                            <label class="block text-xs font-medium text-slate-600 mb-1">Supabase Project URL</label>
+                            <input type="text" id="set-sb-url" placeholder="https://xxxx.supabase.co" class="w-full text-sm border border-slate-200 rounded-lg px-3 py-2">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-600 mb-1">Supabase Anon Key</label>
+                            <input type="password" id="set-sb-key" placeholder="eyJhbGciOi..." class="w-full text-sm border border-slate-200 rounded-lg px-3 py-2">
+                        </div>
+                    </div>
+                    <div class="flex flex-wrap gap-3 items-center">
+                        <button onclick="saveSupabaseSettings()" class="px-4 py-2 bg-indigo-600 text-white rounded-lg text-sm font-medium hover:bg-indigo-700">Save Cloud Config</button>
+                        <button onclick="syncWithSupabase()" class="px-4 py-2 bg-emerald-600 text-white rounded-lg text-sm font-medium hover:bg-emerald-700">Sync Now (Online &harr; Offline)</button>
+                        <span id="sync-status" class="text-xs text-slate-500"></span>
+                    </div>
+                </div>
+
+                <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm space-y-4">
+                    <h3 class="font-semibold text-slate-800">Database Backup &amp; Restore (Dexie.js)</h3>
+                    <p class="text-xs text-slate-500">All your data is stored locally in your browser's IndexedDB. Export a JSON backup regularly.</p>
+                    <div class="flex flex-wrap gap-3">
+                        <button onclick="exportBackup()" class="px-4 py-2 bg-emerald-600 text-white rounded-lg text-sm font-medium hover:bg-emerald-700">Export JSON Backup</button>
+                        <label class="px-4 py-2 bg-slate-800 text-white rounded-lg text-sm font-medium hover:bg-slate-900 cursor-pointer">
+                            Import JSON Backup
+                            <input type="file" id="import-backup-file" accept=".json" class="hidden" onchange="importBackup(event)">
+                        </label>
+                        <button onclick="loadDemoData()" class="px-4 py-2 border border-indigo-300 text-indigo-700 rounded-lg text-sm font-medium hover:bg-indigo-50">Load Sample Clothing Data</button>
+                    </div>
+                </div>
+            </section>
+
+        </div>
+    </main>
+
+    <!-- ==================== MODALS ==================== -->
+
+    <!-- Product Modal -->
+    <div id="modal-product" class="fixed inset-0 bg-slate-900/50 hidden items-center justify-center z-50 p-4 no-print">
+        <div class="bg-white rounded-xl max-w-lg w-full p-5 space-y-4 max-h-[90vh] overflow-y-auto">
+            <div class="flex justify-between items-center border-b border-slate-100 pb-3">
+                <h3 id="modal-product-title" class="font-semibold text-slate-800">Add Clothing Item</h3>
+                <button onclick="closeModal('modal-product')" class="text-slate-400 hover:text-slate-600">&times;</button>
+            </div>
+            <form id="form-product" onsubmit="saveProduct(event)" class="space-y-3">
+                <input type="hidden" id="prod-id">
+                <div class="grid grid-cols-2 gap-3">
+                    <div class="col-span-2">
+                        <label class="block text-xs font-medium text-slate-600 mb-1">Item Name *</label>
+                        <input type="text" id="prod-name" required class="w-full text-sm border border-slate-200 rounded-lg px-3 py-2">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-slate-600 mb-1">SKU / Code</label>
+                        <input type="text" id="prod-sku" class="w-full text-sm border border-slate-200 rounded-lg px-3 py-2" placeholder="e.g. SH-001">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-slate-600 mb-1">Category</label>
+                        <input type="text" id="prod-category" list="cat-list" class="w-full text-sm border border-slate-200 rounded-lg px-3 py-2" placeholder="Shirts, Frocks...">
+                        <datalist id="cat-list">
+                            <option value="Shirts"><option value="T-Shirts"><option value="Trousers"><option value="Frocks"><option value="Sarees"><option value="Kids">
+                        </datalist>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-slate-600 mb-1">Size</label>
+                        <input type="text" id="prod-size" class="w-full text-sm border border-slate-200 rounded-lg px-3 py-2" placeholder="S, M, L, XL, Free">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-slate-600 mb-1">Color</label>
+                        <input type="text" id="prod-color" class="w-full text-sm border border-slate-200 rounded-lg px-3 py-2" placeholder="Blue, White...">
+                    </div>
+                </div>
+
+                <!-- Source Selection -->
+                <div class="p-3 bg-slate-50 rounded-lg border border-slate-200 space-y-3">
+                    <label class="block text-xs font-semibold text-slate-700">Item Source *</label>
+                    <div class="flex gap-4">
+                        <label class="flex items-center gap-2 text-sm cursor-pointer">
+                            <input type="radio" name="prod-source" value="own" checked onchange="toggleSourceFields()"> Own-Made (Tailored)
+                        </label>
+                        <label class="flex items-center gap-2 text-sm cursor-pointer">
+                            <input type="radio" name="prod-source" value="supplier" onchange="toggleSourceFields()"> Supplier Purchased
+                        </label>
+                    </div>
+
+                    <div id="fields-own" class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs text-slate-600 mb-1">Material/Fabric Cost (Rs.)</label>
+                            <input type="number" id="prod-material-cost" value="0" min="0" step="0.01" oninput="calcOwnCost()" class="w-full text-sm border border-slate-200 rounded-lg px-3 py-1.5 bg-white">
+                        </div>
+                        <div>
+                            <label class="block text-xs text-slate-600 mb-1">Tailoring/Labor Cost (Rs.)</label>
+                            <input type="number" id="prod-labor-cost" value="0" min="0" step="0.01" oninput="calcOwnCost()" class="w-full text-sm border border-slate-200 rounded-lg px-3 py-1.5 bg-white">
+                        </div>
+                    </div>
+
+                    <div id="fields-supplier" class="hidden">
+                        <label class="block text-xs text-slate-600 mb-1">Supplier</label>
+                        <select id="prod-supplier-id" class="w-full text-sm border border-slate-200 rounded-lg px-3 py-1.5 bg-white">
+                            <option value="">-- Select Supplier --</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                    <div>
+                        <label class="block text-xs font-medium text-slate-600 mb-1">Total Cost (Rs.) *</label>
+                        <input type="number" id="prod-cost" required min="0" step="0.01" class="w-full text-sm border border-slate-200 rounded-lg px-3 py-2">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-slate-600 mb-1">Retail Price *</label>
+                        <input type="number" id="prod-retail" required min="0" step="0.01" class="w-full text-sm border border-slate-200 rounded-lg px-3 py-2">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-slate-600 mb-1">Wholesale Price *</label>
+                        <input type="number" id="prod-wholesale" required min="0" step="0.01" class="w-full text-sm border border-slate-200 rounded-lg px-3 py-2">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-slate-600 mb-1">Stock Qty *</label>
+                        <input type="number" id="prod-stock" required min="0" class="w-full text-sm border border-slate-200 rounded-lg px-3 py-2">
+                    </div>
+                </div>
+
+                <div class="flex justify-end gap-2 pt-3 border-t border-slate-100">
+                    <button type="button" onclick="closeModal('modal-product')" class="px-4 py-2 text-sm border border-slate-200 rounded-lg hover:bg-slate-50">Cancel</button>
+                    <button type="submit" class="px-4 py-2 text-sm bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 font-medium">Save Item</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Supplier Modal -->
+    <div id="modal-supplier" class="fixed inset-0 bg-slate-900/50 hidden items-center justify-center z-50 p-4 no-print">
+        <div class="bg-white rounded-xl max-w-md w-full p-5 space-y-4">
+            <div class="flex justify-between items-center border-b border-slate-100 pb-3">
+                <h3 class="font-semibold text-slate-800">Add Supplier</h3>
+                <button onclick="closeModal('modal-supplier')" class="text-slate-400 hover:text-slate-600">&times;</button>
+            </div>
+            <form onsubmit="saveSupplier(event)" class="space-y-3">
+                <div>
+                    <label class="block text-xs font-medium text-slate-600 mb-1">Supplier Name *</label>
+                    <input type="text" id="sup-name" required class="w-full text-sm border border-slate-200 rounded-lg px-3 py-2">
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-slate-600 mb-1">Phone</label>
+                    <input type="text" id="sup-phone" class="w-full text-sm border border-slate-200 rounded-lg px-3 py-2">
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-slate-600 mb-1">Address / Notes</label>
+                    <input type="text" id="sup-address" class="w-full text-sm border border-slate-200 rounded-lg px-3 py-2">
+                </div>
+                <div class="flex justify-end gap-2 pt-2">
+                    <button type="button" onclick="closeModal('modal-supplier')" class="px-4 py-2 text-sm border border-slate-200 rounded-lg">Cancel</button>
+                    <button type="submit" class="px-4 py-2 text-sm bg-indigo-600 text-white rounded-lg font-medium">Save</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Stock-In Modal -->
+    <div id="modal-stockin" class="fixed inset-0 bg-slate-900/50 hidden items-center justify-center z-50 p-4 no-print">
+        <div class="bg-white rounded-xl max-w-md w-full p-5 space-y-4">
+            <div class="flex justify-between items-center border-b border-slate-100 pb-3">
+                <h3 class="font-semibold text-slate-800">Record Stock-In</h3>
+                <button onclick="closeModal('modal-stockin')" class="text-slate-400 hover:text-slate-600">&times;</button>
+            </div>
+            <form onsubmit="saveStockIn(event)" class="space-y-3">
+                <div>
+                    <label class="block text-xs font-medium text-slate-600 mb-1">Product *</label>
+                    <select id="si-product" required class="w-full text-sm border border-slate-200 rounded-lg px-3 py-2 bg-white"></select>
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-slate-600 mb-1">Quantity Added *</label>
+                    <input type="number" id="si-qty" required min="1" class="w-full text-sm border border-slate-200 rounded-lg px-3 py-2">
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-slate-600 mb-1">Unit Cost (Rs.) *</label>
+                    <input type="number" id="si-cost" required min="0" step="0.01" class="w-full text-sm border border-slate-200 rounded-lg px-3 py-2">
+                </div>
+                <div class="flex justify-end gap-2 pt-2">
+                    <button type="button" onclick="closeModal('modal-stockin')" class="px-4 py-2 text-sm border border-slate-200 rounded-lg">Cancel</button>
+                    <button type="submit" class="px-4 py-2 text-sm bg-emerald-600 text-white rounded-lg font-medium">Add Stock</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Customer Modal -->
+    <div id="modal-customer" class="fixed inset-0 bg-slate-900/50 hidden items-center justify-center z-50 p-4 no-print">
+        <div class="bg-white rounded-xl max-w-md w-full p-5 space-y-4">
+            <div class="flex justify-between items-center border-b border-slate-100 pb-3">
+                <h3 class="font-semibold text-slate-800">Add Customer</h3>
+                <button onclick="closeModal('modal-customer')" class="text-slate-400 hover:text-slate-600">&times;</button>
+            </div>
+            <form onsubmit="saveCustomer(event)" class="space-y-3">
+                <div>
+                    <label class="block text-xs font-medium text-slate-600 mb-1">Customer Name *</label>
+                    <input type="text" id="cust-name" required class="w-full text-sm border border-slate-200 rounded-lg px-3 py-2">
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-slate-600 mb-1">Phone</label>
+                    <input type="text" id="cust-phone" class="w-full text-sm border border-slate-200 rounded-lg px-3 py-2">
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-slate-600 mb-1">Customer Type</label>
+                    <select id="cust-type" class="w-full text-sm border border-slate-200 rounded-lg px-3 py-2 bg-white">
+                        <option value="retail">Retail</option>
+                        <option value="wholesale">Wholesale</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-slate-600 mb-1">Notes</label>
+                    <input type="text" id="cust-notes" class="w-full text-sm border border-slate-200 rounded-lg px-3 py-2">
+                </div>
+                <div class="flex justify-end gap-2 pt-2">
+                    <button type="button" onclick="closeModal('modal-customer')" class="px-4 py-2 text-sm border border-slate-200 rounded-lg">Cancel</button>
+                    <button type="submit" class="px-4 py-2 text-sm bg-indigo-600 text-white rounded-lg font-medium">Save</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Receipt Print Modal -->
+    <div id="modal-receipt" class="fixed inset-0 bg-slate-900/50 hidden items-center justify-center z-50 p-4">
+        <div class="bg-white rounded-xl max-w-sm w-full p-5 space-y-4">
+            <div id="receipt-print-area" class="text-xs font-mono text-slate-800 space-y-2">
+                <!-- Populated by JS -->
+            </div>
+            <div class="flex justify-end gap-2 pt-3 border-t border-slate-100 no-print">
+                <button onclick="closeModal('modal-receipt')" class="px-4 py-2 text-sm border border-slate-200 rounded-lg">Close</button>
+                <button onclick="window.print()" class="px-4 py-2 text-sm bg-indigo-600 text-white rounded-lg font-medium">Print Receipt</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Barcode Tag Print Modal -->
+    <div id="modal-barcode" class="fixed inset-0 bg-slate-900/50 hidden items-center justify-center z-50 p-4">
+        <div class="bg-white rounded-xl max-w-xs w-full p-5 space-y-4 text-center">
+            <div class="flex justify-between items-center border-b border-slate-100 pb-2 no-print">
+                <h3 class="font-semibold text-slate-800 text-sm">Barcode Tag</h3>
+                <button onclick="closeModal('modal-barcode')" class="text-slate-400 hover:text-slate-600">&times;</button>
+            </div>
+            <div id="barcode-print-area" class="p-3 border border-dashed border-slate-300 rounded-lg bg-white inline-block w-full">
+                <p id="bc-shop-name" class="text-[10px] font-bold uppercase text-slate-500"></p>
+                <p id="bc-item-name" class="text-xs font-bold text-slate-900 mt-0.5 truncate"></p>
+                <p id="bc-item-meta" class="text-[10px] text-slate-500"></p>
+                <svg id="bc-svg" class="mx-auto my-1"></svg>
+                <p id="bc-item-price" class="text-sm font-bold text-slate-900"></p>
+            </div>
+            <div class="flex justify-end gap-2 pt-2 no-print">
+                <button onclick="closeModal('modal-barcode')" class="px-3 py-1.5 text-xs border border-slate-200 rounded-lg">Close</button>
+                <button onclick="printBarcodeTag()" class="px-3 py-1.5 text-xs bg-indigo-600 text-white rounded-lg font-medium">Print Tag</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Scripts -->
+    <script src="js/db.js"></script>
+    <script src="js/app.js"></script>
+</body>
+</html>
